@@ -65,8 +65,35 @@ jobs:
       - name: Run tests
         run: uv run pytest -v --tb=short
 
+  # Container smoke test: build the image and assert the runtime binaries the
+  # entrypoint depends on are present. Catches base-image regressions (e.g. a
+  # distroless/wolfi swap that drops crond/crontab) that unit tests can't see
+  # because they run in a bare python venv and bypass the entrypoint.
+  smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Build image
+        run: docker build -f Dockerfile -t asksven/steward:smoke .
+
+      - name: Assert entrypoint runtime binaries exist
+        run: |
+          # The binaries entrypoint.sh invokes at startup (crontab, crond,
+          # su-exec) must exist in the image, or the container crash-loops
+          # before reconciling. docker, git, ssh are also required at runtime.
+          docker run --rm --entrypoint sh asksven/steward:smoke -c '
+            set -e
+            for bin in crontab crond su-exec git docker ssh python3; do
+              command -v "$bin" >/dev/null 2>&1 \
+                || { echo "MISSING required binary: $bin" >&2; exit 1; }
+              echo "ok: $bin -> $(command -v "$bin")"
+            done
+          '
+
   build-and-push:
-    needs: [lint, test]
+    needs: [lint, test, smoke]
     if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
     runs-on: ubuntu-latest
     permissions:
