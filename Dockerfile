@@ -15,7 +15,8 @@ RUN apk add --no-cache \
     docker-cli=~29 \
     docker-compose=~5 \
     openssh-client=~10 \
-    su-exec=~0.3 && \
+    su-exec=~0.3 \
+    cronie=~1 && \
     pip install --no-cache-dir "uv==${UV_VERSION}"
 
 WORKDIR /app
