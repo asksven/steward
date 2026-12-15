@@ -92,6 +92,34 @@ jobs:
             done
           '
 
+      - name: Assert entrypoint starts and stays up
+        run: |
+          # Presence of the binaries is not enough: crond/crontab flag and
+          # path semantics differ between busybox and cronie (e.g. cronie's
+          # crond rejects -l). Start the real entrypoint and verify the
+          # container stays running with a crontab installed and crond as PID 1.
+          set -e
+          docker run -d --name steward-smoke \
+            -e STEWARD_UID=0 -e GITOPS_ROOT=/tmp/git \
+            asksven/steward:smoke
+          pid1=""
+          for _ in $(seq 1 30); do
+            state=$(docker inspect -f '{{.State.Status}}' steward-smoke)
+            test "$state" = "running" || { echo "entrypoint exited during startup (status: $state)" >&2; docker logs steward-smoke 2>&1 | tail -40; exit 1; }
+            pid1=$(docker exec steward-smoke sh -c 'tr -d "\0" < /proc/1/comm' 2>/dev/null || true)
+            [ "$pid1" = "crond" ] || { sleep 1; continue; }
+            break
+          done
+          echo "PID 1: ${pid1:-unknown}"
+          docker logs steward-smoke 2>&1 | tail -40
+          if docker logs steward-smoke 2>&1 | grep -qiE "crontab: not found|invalid option"; then
+            echo "entrypoint/crond startup error in logs" >&2
+            exit 1
+          fi
+          test "$pid1" = "crond" || { echo "crond did not become PID 1" >&2; exit 1; }
+          docker exec steward-smoke crontab -l | grep -q 'steward.py reconcile' \
+            || { echo "crontab not installed" >&2; exit 1; }
+
   build-and-push:
     needs: [lint, test, smoke]
     if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
