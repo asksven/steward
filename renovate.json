@@ -1,34 +1,50 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["config:recommended"],
+  "extends": [
+    "config:recommended"
+  ],
   "osvVulnerabilityAlerts": true,
   "vulnerabilityAlerts": {
     "schedule": "at any time",
     "groupName": null,
-    "labels": ["security"],
+    "labels": [
+      "security"
+    ],
     "commitMessagePrefix": "[SECURITY]"
   },
   "customManagers": [
     {
       "description": "Track uv version pinned in Dockerfile ARG UV_VERSION (installed via pip in RUN)",
       "customType": "regex",
-      "fileMatch": ["(^|/)Dockerfile$"],
       "matchStrings": [
         "^ARG UV_VERSION=(?<currentValue>[0-9]+\\.[0-9]+\\.[0-9]+)\\s*$"
       ],
       "depNameTemplate": "uv",
       "datasourceTemplate": "pypi",
-      "versioningTemplate": "semver"
+      "versioningTemplate": "semver",
+      "managerFilePatterns": [
+        "/^Dockerfile$/"
+      ]
     }
   ],
-  "ignorePaths": ["docker-compose.yml"],
+  "ignorePaths": [
+    "docker-compose.yml"
+  ],
   "packageRules": [
     {
-      "matchPackageNames": ["asksven/python-dev", "docker.io/asksven/python-dev"],
+      "matchPackageNames": [
+        "asksven/python-dev",
+        "docker.io/asksven/python-dev"
+      ],
       "versioning": "regex:^v?(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)(?:-(?<build>\\d+))?$"
     },
     {
-      "matchManagers": ["dockerfile", "github-actions", "pip_requirements", "custom.regex"],
+      "matchManagers": [
+        "dockerfile",
+        "github-actions",
+        "pip_requirements",
+        "custom.regex"
+      ],
       "schedule": "every friday",
       "groupName": "Weekly updates",
       "groupSlug": "weekly-updates"
