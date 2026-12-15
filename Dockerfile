@@ -1,6 +1,6 @@
 FROM docker.io/asksven/python-dev:v3.15.2
 
-ARG UV_VERSION=0.8.4
+ARG UV_VERSION=0.13.15
 
 # steward must run as root: its entrypoint writes /etc/passwd for arbitrary host
 # UIDs, installs crontab to /etc/cron, chmods, and drops to root by default
