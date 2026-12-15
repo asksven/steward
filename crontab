@@ -1,3 +1,4 @@
 # steward crontab
-# Reconcile stacks every minute
-* * * * * python3 /app/steward.py reconcile >> /proc/1/fd/1 2>&1
+# Reconcile stacks every minute. cronie's crond does not inherit the container
+# environment, so source the env file written by entrypoint.sh first.
+* * * * * set -a; . /etc/steward.env; set +a; cd /app && python3 /app/steward.py reconcile >> /proc/1/fd/1 2>&1
