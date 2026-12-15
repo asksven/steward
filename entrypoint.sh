@@ -112,13 +112,15 @@ if [ "${STEWARD_UID}" != "0" ]; then
   cat > /tmp/crontab-runtime <<EOF
 * * * * * su-exec ${STEWARD_UID}:${STEWARD_GID} env HOME=${STEWARD_HOME} sh -lc 'cd /app && python3 /app/steward.py reconcile' >> /proc/1/fd/1 2>&1
 EOF
-  crontab /tmp/crontab-runtime
+  mkdir -p "${STEWARD_HOME}/.cache"
+  HOME="${STEWARD_HOME}" crontab /tmp/crontab-runtime
   echo "Crontab installed"
 
   echo "Running initial reconciliation..."
   su-exec "${STEWARD_UID}:${STEWARD_GID}" env HOME="${STEWARD_HOME}" sh -lc 'cd /app && python3 /app/steward.py reconcile' || true
 else
-  crontab /etc/cron/crontab
+  mkdir -p "${STEWARD_HOME}/.cache"
+  HOME="${STEWARD_HOME}" crontab /etc/cron/crontab
   echo "Crontab installed"
 
   echo "Running initial reconciliation..."
@@ -129,4 +131,6 @@ fi
 # `init: true` setting (docker-init runs as PID 1 and reaps orphaned git/ssh
 # children); busybox crond never calls wait() on its own.
 echo "Starting crond..."
-exec crond -f -l 6
+# cronie's crond has no -l flag (that was the busybox applet); -f runs in the
+# foreground (same as -n).
+exec crond -f
