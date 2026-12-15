@@ -104,13 +104,30 @@ if [ -n "${METRICS_PORT:-}" ]; then
   echo "Metrics server started on port ${METRICS_PORT}"
 fi
 
+# cronie's crond starts each job with a clean environment (unlike busybox
+# crond), so it drops CONTROL_REPO_URL and all other container env. Dump the
+# boot environment to an env file that the crontab sources before running
+# steward, readable by the target user in both root and non-root modes.
+python3 - <<'PYEOF'
+import os, re, shlex
+valid = re.compile(r'^[A-Za-z_][A-Za-z0-9_]*$')
+skip = {'HOME', 'PWD', 'OLDPWD', 'SHLVL', '_'}
+with open('/etc/steward.env', 'w') as f:
+    for k in sorted(os.environ):
+        if not valid.match(k) or k in skip:
+            continue
+        f.write(f'export {k}={shlex.quote(os.environ[k])}\n')
+os.chmod('/etc/steward.env', 0o600)
+PYEOF
+chown "${STEWARD_UID}:${STEWARD_GID}" /etc/steward.env
+
 if [ "${STEWARD_UID}" != "0" ]; then
   # Allow the non-root process to reach the Docker socket
   chmod o+rw /var/run/docker.sock
 
   # Generate a runtime crontab that runs jobs as the target user with the correct HOME
   cat > /tmp/crontab-runtime <<EOF
-* * * * * su-exec ${STEWARD_UID}:${STEWARD_GID} env HOME=${STEWARD_HOME} sh -lc 'cd /app && python3 /app/steward.py reconcile' >> /proc/1/fd/1 2>&1
+* * * * * su-exec ${STEWARD_UID}:${STEWARD_GID} env HOME=${STEWARD_HOME} sh -lc 'set -a; . /etc/steward.env; set +a; cd /app && python3 /app/steward.py reconcile' >> /proc/1/fd/1 2>&1
 EOF
   mkdir -p "${STEWARD_HOME}/.cache"
   HOME="${STEWARD_HOME}" crontab /tmp/crontab-runtime
