@@ -1,4 +1,4 @@
-FROM docker.io/asksven/python-dev:v3.15.2
+FROM docker.io/asksven/python-dev:v3.15.3
 
 ARG UV_VERSION=0.13.15
 
