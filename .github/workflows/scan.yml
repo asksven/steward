@@ -11,7 +11,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      packages: read
+      packages: write
 
     steps:
       - name: Checkout
@@ -31,6 +31,24 @@ jobs:
       - name: Build image (PR)
         if: github.event_name == 'pull_request'
         run: docker build -f Dockerfile -t asksven/steward:pr-scan .
+
+      # Publish the PR image under a unique tag so the approval automation can
+      # diff its vulnerability set against the currently deployed image with
+      # the same grype DB. Only same-repo PRs (no forks), never a deployable tag.
+      - name: Log in to GitHub Container Registry (PR)
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Publish PR scan image
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        run: |
+          TAG="pr-${{ github.event.pull_request.number }}-${{ github.event.pull_request.head.sha }}"
+          docker tag asksven/steward:pr-scan "ghcr.io/asksven/steward:${TAG}"
+          docker push "ghcr.io/asksven/steward:${TAG}"
 
       - name: Scan image (grype)
         id: scan
